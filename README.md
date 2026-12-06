@@ -4,7 +4,7 @@ A working lab for the layer that AI-enabled business operations are going to nee
 
 I work in IT operations — identity, Entra ID, M365, access auditing. I'm building toward the seat where someone has to answer, for a system that acts on its own: **who authorized this, what did it touch, and what stopped it when it went wrong?**
 
-Everything here runs on my own hardware against a fictional business I built as a test environment. No client data, ever.
+Everything here runs on my own hardware. No client systems are connected to it, and demo scenarios use a fictional business I built as a test environment.
 
 ---
 

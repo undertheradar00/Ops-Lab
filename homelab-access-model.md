@@ -4,8 +4,8 @@ This is the access model I run in my own lab. It exists to answer a question I
 think most shops will be asking shortly: *when a model acts on its own, who
 authorized it and what did it actually do?*
 
-Nothing here touches client data. Everything runs against a fictional business I
-built as a test environment.
+No client systems are connected to this lab. Demo scenarios run against a
+fictional business I built as a test environment.
 
 ---
 
