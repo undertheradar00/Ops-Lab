@@ -91,14 +91,71 @@ actually land, does the total actually reconcile.
 
 ---
 
+## Where the lab actually stands
+
+The model above is the target. This is the honest status today. I'd rather show
+the gap than claim a control I don't have.
+
+| Control | Status | What's real today |
+| --- | --- | --- |
+| Separate agent vs human identity | Partial | Agents call external services through their own API integrations, never my personal login. But **one** service holds every agent's secrets, and that service still runs as root. Neither the agents nor the service have their own least-privilege OS identity yet. |
+| Secrets out of prompts and workflow nodes | Partial | Secrets live in one env file loaded at startup, never in prompts. The config has no defaults for secrets, so a missing one fails loudly. The file's permissions are looser than they should be, and that's on the fix list. |
+| Default-deny network | Partial | Storage-host ports are firewalled to the one client that needs each of them (details in [the audit write-up](writeups/2026-11-homelab-security-audit.md)). The only internet-facing path is the chat webhook, which is authenticated and sits behind a reverse proxy. Everything else rides a private mesh overlay. Not every host is default-deny yet. |
+| Authenticated entry points | Done | Chat webhook: secret token plus a single-user allowlist. Internal API: a shared token compared in constant time. |
+| Approval tiers | Partial | Every action is tagged Low, Medium or High. Low runs. Medium and High **block**. Script execution shows the exact script and waits for a Confirm tap. A general approve-and-run path for Medium actions isn't built, so they fail closed. |
+| Audit outside the model | **Gap** | Every routing decision and agent run is written to a structured JSONL trace and a daily log. But the agent service writes those itself, to a share it can also modify. By my own rule that isn't an audit trail yet. |
+| Outcome validation | Partial | Writes call `raise_for_status` and bulk imports read their writes back. Routing mistakes get a one-tap correction that feeds a separate ground-truth file. Most workflows still don't check the business outcome. |
+| Privacy boundary for cloud calls | Done | See [privacy-boundary.md](privacy-boundary.md). Payloads go through deterministic redaction, then a local-model check, then a hard-fail guard if any internal marker survives. |
+
+---
+
 ## Current lab inventory
 
-> **TODO — fill this in.** Hypervisor and container layout, which model runner
-> and models, GPU host, where logs land and how long they're kept, and how the
-> approval step is actually delivered. This is the only section that needs my
-> specifics; everything above is the model itself.
+Specific addresses and host IDs are left out on purpose.
+
+**Hypervisor:** one Proxmox node running unprivileged LXC containers, one job each:
+
+| Container role | What runs there |
+| --- | --- |
+| Edge / admin | Reverse proxy, password vault, uptime monitor, container UI (Docker) |
+| Automation | Self-hosted n8n |
+| Agent service | Python/FastAPI agent router. A chat message comes in, deterministic rules run first, a local LLM classifies the rest, and the message is handed to one specialist agent. |
+| Build box | Where code is written, reviewed and pushed. No inbound client traffic. |
+
+**Storage host (separate machine):** an NFS export for agent memory (markdown
+identity, working-state and daily-log files), a ChromaDB vector store used as a
+semantic cache, MinIO object storage, and Syncthing for the notes vault.
+
+**Inference:** a GPU desktop (RTX 5060, 8 GB) running Ollama. A small custom
+router model does intent routing and a Mistral-based model does classification
+and extraction. Cloud models are a deliberate escalation through one gateway,
+never the default.
+
+**Network:** a Tailscale mesh between all nodes. The one inbound path from the
+internet is the chat webhook, which is authenticated and sits behind a reverse proxy.
+
+**Approvals:** delivered as inline buttons in a private Telegram chat. The
+approval prompt shows the full action, and anything too long to show in full is
+never offered for confirmation.
+
+**Logs:** structured JSONL traces and per-day markdown logs on the storage
+host. journald is capped at 500 MB / 3 months per host. The task database
+lives on the agent host's local disk and is mirrored to storage every 15 minutes.
+
+**Patching:** unattended *security-only* upgrades with no auto-reboot. Reboots
+are mine to schedule.
 
 ## What I'd do differently
 
-> **TODO — fill this in.** Two or three honest lines: what broke, what I
-> over-built, what I'd cut. This is the section a hiring manager reads twice.
+- **I put the task database on a network share.** SQLite on a soft NFS mount
+  worked until the storage host hung. Then the whole agent system was down for
+  31 hours and nothing alerted me. The fix and the lesson are in
+  [the outage write-up](writeups/2026-11-storage-outage-postmortem.md).
+- **I over-built before I governed.** I had 20+ agents and features before I had
+  an approval path for Medium-risk writes or an audit log the agent couldn't
+  touch. I ran a 30-day cut-down and deleted what didn't earn its keep. The
+  order should have been identity, logging and approvals first, then agents.
+- **My own audit found my own exposures:** an unauthenticated sandbox API with
+  the Docker socket mounted, and a guest-writable file share on the memory
+  store. I built both while moving fast and fixed both the day I found them. A
+  read-only audit should come before every new service, not after a dozen of them.
