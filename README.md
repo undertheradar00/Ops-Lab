@@ -36,6 +36,7 @@ Those two are the ones I'm interested in.
 ## What's in here
 
 **Design**
+- **[AXIS.md](AXIS.md)**: my own AI operations system, running daily on the homelab. It's v0 of the control plane, and this doc covers the plan for reproducing smaller child versions for businesses.
 - **[homelab-access-model.md](homelab-access-model.md)** — how a local model gets access in my lab, what it can reach, what gets logged, and what stops it. It includes an honest table of where the lab meets the model and where it doesn't yet.
 - **[privacy-boundary.md](privacy-boundary.md)** — local-first inference, three context tiers, and the three-layer sanitizer that runs before anything reaches a cloud model. Its weak spots are written up too.
 
